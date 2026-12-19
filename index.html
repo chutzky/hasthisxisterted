@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Has this XI ever started?</title>
+<meta name="claude:search" content="An English top-flight lineup checker and daily guessing game. In the checker, pick a club, type eleven players onto a football pitch and see whether that exact starting eleven ever started a match together. In the daily challenge, a random club and season are drawn each day and you have seven tries to name an eleven that started a game that season, with Wordle-style green, yellow and grey hints on a green pitch.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f0,#0e1511);--ink:light-dark(#0f1a13,#e9f0ea);--mute:light-dark(#56645a,#9db0a2);--card:light-dark(#fff,#16211a);--line:light-dark(#d9e0d8,#26352b);--pitch:#2b8a47;--pitch2:#277f41;--acc:#e2362f;--ok:#1d7a3d;--g:#1f9d4c;--y:#e8b923;--x:#6d7770;--gold:light-dark(#a87a00,#f2c94c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.cond{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:.01em}
+button,select,input{font:inherit;font-size:16px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--pitch);color:#fff;padding:22px 0 0}
+header h1{margin:0;font-size:clamp(32px,6vw,50px);line-height:1.05;font-weight:800}
+header p{margin:6px 0 14px;max-width:62ch;color:#e6f3e9}
+nav{display:flex;gap:4px}
+nav a{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:10px 10px 0 0;color:#fff;text-decoration:none;font:700 19px "Barlow Condensed",sans-serif;background:#ffffff1f}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+</style>
+<header><div class="wrap">
+  <h1>Has this XI ever started?</h1>
+  <p id="tagline">A new club and season every day at midnight London time. Name eleven players who started a match together that season, in seven tries or fewer.</p>
+  <nav aria-label="Views"><a href="#daily" id="tab-daily">Daily challenge</a><a href="#checker" id="tab-checker">Lineup checker</a></nav>
+</div></header>
+
+<style>
+#loader{background:var(--card);border-bottom:1px solid var(--line)}
+#loader .wrap{padding-block:10px}
+#status{color:var(--mute)}
+#status b{color:var(--ink)}
+.ghost{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.ghost:disabled{opacity:.5;cursor:not-allowed}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;padding-block:20px 40px}
+main[hidden]{display:none}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.controls{display:grid;gap:14px;align-content:start}
+.field label{display:block;font-weight:600;margin-bottom:4px}
+.field select,.field input{width:100%;min-height:46px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.row2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}
+.search{position:relative}
+.sugg{position:absolute;z-index:5;left:0;right:0;top:100%;margin:4px 0 0;padding:4px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0003;max-height:320px;overflow:auto}
+.sugg li{display:flex;justify-content:space-between;gap:10px;padding:10px;border-radius:6px;cursor:pointer}
+.sugg li[aria-selected=true],.sugg li:hover{background:light-dark(#e8f2ea,#20332a)}
+.sugg small{color:var(--mute);white-space:nowrap}
+.hint{color:var(--mute);font-size:14px;margin:0}
+.msg{min-height:1.4em;margin:0;font-size:15px}
+.msg.err{color:var(--acc)}
+.actions{display:flex;flex-wrap:wrap;gap:10px}
+.go{flex:1 1 240px;min-height:52px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-family:"Barlow Condensed",sans-serif;font-size:21px;font-weight:700;cursor:pointer}
+.go:disabled{background:light-dark(#c9d1ca,#2d3a31);color:var(--mute);cursor:not-allowed}
+</style>
+<section id="loader"><div class="wrap"><div id="status">Loading lineups for 2013/14 to 2025/26…</div></div></section>
+
+<style>
+.pitchwrap{width:100%;max-width:560px;margin:0 auto}
+.count{margin:0 0 6px;font-size:22px;font-weight:700}
+.pitchbox{position:relative;width:100%;aspect-ratio:68/90;border-radius:12px;overflow:hidden;background:repeating-linear-gradient(180deg,var(--pitch) 0 10%,var(--pitch2) 10% 20%)}
+.pitchbox svg{position:absolute;inset:0;width:100%;height:100%}
+.slot{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;width:26%;max-width:120px;background:none;border:0;padding:4px;cursor:pointer;color:#fff;transition:left .25s,top .25s}
+.slot:disabled{cursor:default}
+.slot.fixed .dot{outline:3px solid #fff;outline-offset:2px}
+.dot{width:clamp(36px,9vw,48px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font:700 13px "Barlow Condensed",sans-serif;background:#fff;color:var(--pitch);border:2px solid #fff}
+.m-g .dot{background:var(--g);color:#fff}.m-y .dot{background:var(--y);color:#1b1b12}.m-x .dot{background:var(--x);color:#fff}
+.slot .nm{font:600 14px/1.15 "Barlow Condensed",sans-serif;text-align:center;background:#0f1a13cc;padding:2px 6px;border-radius:4px;max-width:100%;overflow-wrap:anywhere}
+.empty{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:20px;text-align:center;color:#fff;font:600 20px "Barlow Condensed",sans-serif;opacity:.85}
+.empty[hidden]{display:none}
+</style>
+<template id="pitch-tpl">
+  <div class="pitchwrap">
+    <p class="count cond">0 of 11 players</p>
+    <div class="pitchbox">
+      <p class="empty">Players you add will appear here</p>
+      <svg viewBox="0 0 68 90" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="#ffffffb0" stroke-width=".4">
+        <rect x="2" y="2" width="64" height="86"/><line x1="2" y1="45" x2="66" y2="45"/><circle cx="34" cy="45" r="7.5"/>
+        <rect x="15" y="2" width="38" height="14"/><rect x="25" y="2" width="18" height="5"/>
+        <rect x="15" y="74" width="38" height="14"/><rect x="25" y="83" width="18" height="5"/>
+        <path d="M27 16 A7 7 0 0 0 41 16M27 74 A7 7 0 0 1 41 74"/>
+      </svg>
+    </div>
+  </div>
+</template>
+
+<!-- ============ Lineup checker ============ -->
+<main class="wrap" id="checker" hidden>
+<div class="controls">
+  <div class="row2">
+    <div class="field search"><label for="team">Club</label><input id="team" type="text" autocomplete="off" placeholder="Loading…" disabled role="combobox" aria-expanded="false" aria-controls="tsugg"><ul id="tsugg" class="sugg" role="listbox" hidden></ul></div>
+    <div class="field"><label for="c-formation">Formation</label><select id="c-formation" class="formation"></select></div>
+  </div>
+  <div class="field search">
+    <label for="c-name">Player name</label>
+    <input id="c-name" class="pname" type="text" autocomplete="off" placeholder="Type a name, then press Enter" disabled role="combobox" aria-expanded="false" aria-controls="c-sugg">
+    <ul id="c-sugg" class="sugg" role="listbox" hidden></ul>
+  </div>
+  <p class="hint">Each player you add goes on the pitch in the spot that matches the position he usually started in for this club. Tap a player on the pitch to remove him. Only players who appeared for the chosen club are suggested.</p>
+  <p class="msg" aria-live="polite"></p>
+  <div class="actions">
+    <button id="check" class="go" disabled>Check if this lineup has ever started a game</button>
+    <button id="clear" class="ghost">Clear pitch</button>
+  </div>
+  <div id="results" class="results" aria-live="polite"></div>
+</div>
+<div class="pitchslot"></div>
+</main>
+
+<!-- ============ Daily challenge ============ -->
+<style>
+.puzzle{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.puzzle .k{margin:0;color:var(--mute);font-weight:600}
+.puzzle h2{margin:2px 0 0;font-size:clamp(30px,5vw,42px);line-height:1.05}
+.puzzle h2 span{color:var(--acc)}
+.gold{color:var(--gold)!important}
+.trophy{display:inline-block;width:1.05em;height:1.05em;margin-left:.25em;vertical-align:-.15em;color:var(--gold)}
+.puzzle h2 .trophy{width:.8em;height:.8em;vertical-align:-.05em}
+.puzzle p{margin:8px 0 0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:5px}
+.tries{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.tries li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.tries .n{font:700 18px "Barlow Condensed",sans-serif;white-space:nowrap}
+.sq{display:flex;gap:3px;flex-wrap:wrap}
+.sq b{width:16px;height:16px;border-radius:3px}
+.tries .sc{margin-left:auto;font-weight:600}
+#d-pop{width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);padding:0;border:0;border-radius:16px;background:var(--card);color:var(--ink);box-shadow:0 24px 60px #0006}
+#d-pop::backdrop{background:#0a120dbf}
+#d-pop[open]{animation:pop .25s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(12px) scale(.97)}}
+#d-pop .x{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--ink);font-size:28px;line-height:1;cursor:pointer}
+.reveal{padding:22px 20px 20px}
+.reveal h2{margin:0 0 6px;padding-right:40px;font-size:34px;line-height:1.05}
+.reveal .games li{background:var(--bg)}
+.tiles{display:grid;justify-content:center;gap:3px;margin:14px 0 6px}
+.tiles div{display:flex;justify-content:center;gap:3px}.tiles b{width:20px;height:20px;border-radius:4px}
+#d-show{justify-self:start}
+.reveal p{margin:0 0 8px}
+.share{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:12px;text-align:center}
+.share pre{margin:0;align-self:stretch;text-align:left;white-space:pre-wrap;font:14px/1.4 Barlow,sans-serif;color:var(--mute)}
+.next{color:var(--mute);font-size:14px}
+</style>
+<main class="wrap" id="daily">
+<div class="controls">
+  <div class="puzzle" id="puzzle">
+    <p class="k" id="d-no">Daily challenge</p>
+    <h2 id="d-club">Loading…</h2>
+    <p>Name an XI that <b>started an English top-flight match</b> for this club in this season. You have <b>7 attempts</b>.</p>
+    <div class="legend"><span><i style="background:var(--g)"></i>In the closest real XI</span><span><i style="background:var(--y)"></i>Started that season, not in that XI</span><span><i style="background:var(--x)"></i>Didn't start that season</span></div>
+  </div>
+  <div class="row2">
+    <div class="field search">
+      <label for="d-name">Player name</label>
+      <input id="d-name" class="pname" type="text" autocomplete="off" placeholder="Type a name, then press Enter" disabled role="combobox" aria-expanded="false" aria-controls="d-sugg">
+      <ul id="d-sugg" class="sugg" role="listbox" hidden></ul>
+    </div>
+    <div class="field"><label for="d-formation">Formation</label><select id="d-formation" class="formation"></select></div>
+  </div>
+  <p class="hint">Suggestions include every player in the English top flight from 2013/14 to 2025/26, from all clubs, so you need to know who played for this club that season. Tap a player on the pitch to remove him. After an attempt, green players are locked in and can't be removed.</p>
+  <p class="msg" aria-live="polite"></p>
+  <div class="actions">
+    <button id="submit" class="go" disabled>Submit XI</button>
+    <button id="giveup" class="ghost" disabled>Give up</button>
+  </div>
+  <p class="hint" id="d-when">A new puzzle every day at midnight London time.</p>
+  <ol class="tries" id="tries" aria-label="Your attempts"></ol>
+  <button id="d-show" class="ghost" hidden>See today's result</button>
+  <dialog id="d-pop" aria-labelledby="pop-title"><button class="x" aria-label="Close">×</button><div id="d-result"></div></dialog>
+</div>
+<div class="pitchslot"></div>
+</main>
+
+<style>
+.results h2{font-size:28px;line-height:1.1;margin:8px 0 6px}
+.results p{margin:0 0 10px}
+.games{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.games li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.games .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-weight:600}
+.games .meta{color:var(--mute);font-size:14px}
+.diff{font-size:15px;margin-top:4px}
+.out{color:var(--acc);font-weight:600}.in{color:var(--ok);font-weight:600}
+.yes{color:var(--ok)}.no{color:var(--acc)}
+</style>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SPECIAL = {'ø':'o','æ':'ae','œ':'oe','ß':'ss','ł':'l','đ':'d','ð':'d','þ':'th','ı':'i'};
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[øæœßłđðþı]/g, c => SPECIAL[c]).replace(/[-'’.]/g, ' ').replace(/\s+/g, ' ').trim();
+const season = s => { const y = +s; return isNaN(y) ? s : `${y}/${String(y + 1).slice(2)}`; };
+const surname = n => { const p = n.split(' '); return p.length > 1 ? p.slice(1).join(' ') : n; };
+// League champions, season start year -> club (worked out from the results in the data, and matching the real winners)
+const CHAMPIONS = {'2013':'Manchester City','2014':'Chelsea FC','2015':'Leicester City','2016':'Chelsea FC','2017':'Manchester City','2018':'Manchester City','2019':'Liverpool FC','2020':'Manchester City','2021':'Manchester City','2022':'Manchester City','2023':'Manchester City','2024':'Liverpool FC','2025':'Arsenal FC'};
+const isChamp = (team, s) => CHAMPIONS[s] === team;
+const fmtDate = d => String(d).slice(0, 10).split('-').reverse().join('-'); // YYYY-MM-DD -> DD-MM-YYYY
+const TROPHY = '<svg class="trophy" viewBox="0 0 24 24" role="img" aria-label="Champions"><title>Champions</title><path fill="currentColor" d="M6 2h12v2h4v3.5A4.5 4.5 0 0 1 17.6 12a6 6 0 0 1-4.6 3.9V18h3.5v2h-9v-2H11v-2.1A6 6 0 0 1 6.4 12 4.5 4.5 0 0 1 2 7.5V4h4V2Zm0 4H4v1.5a2.5 2.5 0 0 0 2 2.45V6Zm12 0v3.95a2.5 2.5 0 0 0 2-2.45V6h-2ZM6 21h12v1H6z"/></svg>';
+const titlesOf = team => Object.keys(CHAMPIONS).filter(s => CHAMPIONS[s] === team);
+const gameLine = (g, team) => { const c = isChamp(team, g.s); return `<div class="top"><span>${g.v === 'H' ? 'vs' : 'at'} ${esc(g.o)}</span><span>${esc(g.sc)}</span></div><div class="meta">${esc(fmtDate(g.d))} · <span class="${c ? 'gold' : ''}">${esc(season(g.s))}${c ? TROPHY : ''}</span> · ${g.v === 'H' ? 'Home' : 'Away'}</div>`; };
+
+const FORMATIONS = {
+  '4-3-3':   [['GK',50,90],['LB',14,70],['CB',37,75],['CB',63,75],['RB',86,70],['CM',24,49],['CM',50,54],['CM',76,49],['LW',17,23],['ST',50,16],['RW',83,23]],
+  '4-4-2':   [['GK',50,90],['LB',14,70],['CB',37,75],['CB',63,75],['RB',86,70],['LM',13,45],['CM',37,51],['CM',63,51],['RM',87,45],['ST',35,19],['ST',65,19]],
+  '4-2-3-1': [['GK',50,90],['LB',14,70],['CB',37,75],['CB',63,75],['RB',86,70],['DM',36,56],['DM',64,56],['LAM',17,34],['AM',50,37],['RAM',83,34],['ST',50,14]],
+  '3-5-2':   [['GK',50,90],['CB',26,74],['CB',50,77],['CB',74,74],['LWB',12,47],['CM',32,54],['CM',50,45],['CM',68,54],['RWB',88,47],['ST',35,19],['ST',65,19]],
+  '3-4-3':   [['GK',50,90],['CB',26,74],['CB',50,77],['CB',74,74],['LM',13,48],['CM',37,53],['CM',63,53],['RM',87,48],['LW',18,23],['ST',50,16],['RW',82,23]]
+};
+// Which formation spots suit each position in the data, best first
+const PREF = {
+  'Goalkeeper':['GK'],
+  'Centre-Back':['CB','DM','LB','RB','LWB','RWB'],
+  'Left-Back':['LB','LWB','CB','LM'],
+  'Right-Back':['RB','RWB','CB','RM'],
+  'Defensive Midfield':['DM','CM','CB','AM'],
+  'Central Midfield':['CM','DM','AM','LM','RM','LAM','RAM'],
+  'Attacking Midfield':['AM','CM','LAM','RAM','ST'],
+  'Left Midfield':['LM','LWB','LAM','LW','CM'],
+  'Right Midfield':['RM','RWB','RAM','RW','CM'],
+  'Left Winger':['LW','LAM','LM','ST'],
+  'Right Winger':['RW','RAM','RM','ST'],
+  'Centre-Forward':['ST','AM','LW','RW'],
+  'Second Striker':['ST','AM','LAM','RAM','LW','RW']
+};
+
+let DATA = null; // {teams:{name:{games:[{d,s,o,v,sc,p}], players:{name:{s,a,pos}}}}, n}
+
+// ---------- a name box + pitch, used by both tabs ----------
+function Board(root, cfg){
+  const q = s => root.querySelector(s);
+  root.querySelector('.pitchslot').append($('pitch-tpl').content.cloneNode(true));
+  const input = q('.pname'), ul = input.parentElement.querySelector('.sugg'), fsel = q('.formation');
+  const pitch = q('.pitchbox'), count = q('.count'), empty = q('.empty'), msgEl = q('.msg');
+  const B = {picks: [], formation: '4-3-3', marks: {}};
+  let sg = [], act = 0;
+  fsel.innerHTML = Object.keys(FORMATIONS).map(f => `<option>${f}</option>`).join('');
+
+  B.msg = (t, err) => { msgEl.textContent = t; msgEl.className = 'msg' + (err ? ' err' : ''); };
+  B.players = () => cfg.players() || {};
+  B.usual = n => { const e = Object.entries(B.players()[n]?.pos || {}); return e.length ? e.sort((x, y) => y[1] - x[1])[0][0] : ''; };
+
+  // Put each player in the free spot that best fits his usual position; best fits first, so typing order doesn't matter
+  B.layout = () => {
+    const pos = FORMATIONS[B.formation], spot = Array(11).fill(null), pairs = [];
+    B.picks.forEach((n, order) => {
+      const up = B.usual(n), prefs = PREF[up] || [];
+      pos.forEach(([lbl], k) => {
+        const r = prefs.indexOf(lbl);
+        pairs.push({n, k, order, cost: r >= 0 ? r : ((lbl === 'GK') !== (up === 'Goalkeeper') ? 100 : 20)});
+      });
+    });
+    pairs.sort((a, b) => a.cost - b.cost || a.order - b.order || a.k - b.k);
+    const placed = new Set();
+    for (const {n, k} of pairs){ if (placed.has(n) || spot[k]) continue; spot[k] = n; placed.add(n); }
+    return spot;
+  };
+
+  B.render = () => {
+    fsel.value = B.formation;
+    const pos = FORMATIONS[B.formation], locked = cfg.locked?.();
+    pitch.querySelectorAll('.slot').forEach(s => s.remove());
+    B.layout().forEach((name, i) => {
+      if (!name) return;
+      const [lbl, x, y] = pos[i], up = B.usual(name), m = B.marks[name], fixed = !locked && !!cfg.fixed?.(name);
+      const b = document.createElement('button');
+      b.className = 'slot' + (m ? ' m-' + m : '') + (fixed ? ' fixed' : '');
+      b.style.left = x + '%'; b.style.top = y + '%';
+      b.disabled = !!locked || fixed;
+      const tail = locked ? '' : fixed ? '. Locked: in the closest real XI' : '. Tap to remove';
+      b.setAttribute('aria-label', `${name}, ${lbl}${m ? ', ' + {g:'in the closest XI', y:'started that season', x:"didn't start that season"}[m] : ''}${tail}`);
+      b.title = name + tail;
+      const dot = document.createElement('span'); dot.className = 'dot'; dot.textContent = lbl;
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = surname(name);
+      b.append(dot, nm);
+      b.addEventListener('click', () => { B.picks = B.picks.filter(p => p !== name); B.msg(`Removed ${name}.`); B.changed(); input.focus(); });
+      pitch.appendChild(b);
+    });
+    count.textContent = `${B.picks.length} of 11 players`;
+    empty.hidden = B.picks.length > 0;
+    input.disabled = !!locked || !cfg.players();
+    cfg.after?.();
+  };
+  B.changed = () => { cfg.changed?.(); B.render(); };
+
+  B.place = name => {
+    if (B.picks.includes(name)) return B.msg(`${name} is already on the pitch.`, true);
+    if (B.picks.length >= 11) return B.msg('You already have 11 players. Tap one on the pitch to remove him first.', true);
+    B.picks.push(name);
+    B.msg(B.picks.length === 11 ? 'Eleven players in. Ready to check.' : '');
+    B.changed();
+  };
+
+  function search(qs){
+    const nq = norm(qs); if (!nq) return [];
+    const out = [];
+    for (const [n, c] of Object.entries(B.players())){
+      if (B.picks.includes(n)) continue;
+      const nn = norm(n), i = nn.indexOf(nq);
+      if (i >= 0) out.push({n, c, rank: i === 0 || nn[i-1] === ' ' ? 0 : 1});
+    }
+    return out.sort((a, b) => a.rank - b.rank || b.c.s - a.c.s).slice(0, 8);
+  }
+  function show(){
+    if (!sg.length){ ul.hidden = true; input.setAttribute('aria-expanded','false'); return; }
+    ul.innerHTML = sg.map((s, i) => `<li role="option" aria-selected="${i === act}" data-i="${i}"><span>${esc(s.n)}</span><small>${esc(B.usual(s.n) ? B.usual(s.n) + ' · ' : '')}${s.c.s} starts</small></li>`).join('');
+    ul.hidden = false; input.setAttribute('aria-expanded','true');
+  }
+  function pick(n){ B.place(n); input.value = ''; sg = []; show(); input.focus(); }
+  input.addEventListener('input', e => { sg = search(e.target.value); act = 0; show(); B.msg(''); });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' && sg.length){ act = (act + 1) % sg.length; show(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp' && sg.length){ act = (act - 1 + sg.length) % sg.length; show(); e.preventDefault(); }
+    else if (e.key === 'Escape'){ sg = []; show(); }
+    else if (e.key === 'Enter'){
+      e.preventDefault();
+      if (sg[act]) pick(sg[act].n);
+      else if (e.target.value.trim()) B.msg(cfg.club() ? `No player matching “${e.target.value.trim()}” appeared for ${cfg.club()} in this data.` : `No player matching “${e.target.value.trim()}” is in the data.`, true);
+    }
+  });
+  ul.addEventListener('mousedown', e => { const li = e.target.closest('li'); if (li){ e.preventDefault(); pick(sg[+li.dataset.i].n); } });
+  input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input){ sg = []; show(); } }, 120));
+  fsel.addEventListener('change', e => { B.formation = e.target.value; cfg.formationChanged?.(); B.render(); });
+  return B;
+}
+
+// ================= Lineup checker =================
+let cTeam = '';
+const C = Board($('checker'), {
+  players: () => DATA?.teams[cTeam]?.players,
+  club: () => cTeam,
+  changed: () => clearResults(),
+  formationChanged: () => snap(),
+  after: () => { $('check').disabled = !(C.picks.length === 11 && DATA && cTeam); snap(); }
+});
+function clearResults(){ $('results').innerHTML = ''; }
+
+// club search
+let tsugg = [], tactive = 0;
+const seasonsOf = t => new Set(t.games.map(g => g.s)).size;
+function searchTeams(qs){
+  if (!DATA) return [];
+  const nq = norm(qs);
+  return Object.entries(DATA.teams)
+    .map(([n, t]) => { const nn = norm(n), i = nq ? nn.indexOf(nq) : 0; return {n, t, i, word: i === 0 || nn[i-1] === ' '}; })
+    .filter(x => x.i >= 0)
+    .sort((a, b) => (b.word - a.word) || a.n.localeCompare(b.n))
+    .slice(0, nq ? 8 : 40);
+}
+function showTSugg(){
+  const ul = $('tsugg');
+  if (!tsugg.length){ ul.hidden = true; $('team').setAttribute('aria-expanded','false'); return; }
+  ul.innerHTML = tsugg.map((s, i) => { const k = seasonsOf(s.t); return `<li role="option" aria-selected="${i === tactive}" data-i="${i}"><span>${esc(s.n)}</span><small>${k} season${k === 1 ? '' : 's'}</small></li>`; }).join('');
+  ul.hidden = false; $('team').setAttribute('aria-expanded','true');
+  ul.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest'});
+}
+function pickTeam(n){
+  if (n !== cTeam){ C.picks = []; clearResults(); }
+  cTeam = n; $('team').value = n; tsugg = []; showTSugg();
+  C.msg(''); C.render(); $('c-name').focus();
+}
+$('team').addEventListener('focus', e => { e.target.select(); tsugg = searchTeams(''); tactive = 0; showTSugg(); });
+$('team').addEventListener('input', e => { tsugg = searchTeams(e.target.value); tactive = 0; showTSugg(); });
+$('team').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' && tsugg.length){ tactive = (tactive + 1) % tsugg.length; showTSugg(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp' && tsugg.length){ tactive = (tactive - 1 + tsugg.length) % tsugg.length; showTSugg(); e.preventDefault(); }
+  else if (e.key === 'Escape'){ tsugg = []; showTSugg(); e.target.value = cTeam; }
+  else if (e.key === 'Enter'){
+    e.preventDefault();
+    if (tsugg[tactive]) pickTeam(tsugg[tactive].n);
+    else if (e.target.value.trim()) C.msg(`No club matching “${e.target.value.trim()}” played in the league from 2013/14 to 2025/26.`, true);
+  }
+});
+$('tsugg').addEventListener('mousedown', e => { const li = e.target.closest('li'); if (li){ e.preventDefault(); pickTeam(tsugg[+li.dataset.i].n); } });
+$('team').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('team')){ tsugg = []; showTSugg(); $('team').value = cTeam; } }, 120));
+$('clear').addEventListener('click', () => { C.picks = []; clearResults(); C.msg(''); C.render(); });
+
+$('check').addEventListener('click', () => {
+  const t = DATA?.teams[cTeam]; if (!t) return;
+  const xi = new Set(C.picks);
+  const scored = t.games.map(g => ({g, hit: g.p.filter(n => xi.has(n)).length}));
+  const exact = scored.filter(x => x.hit === 11 && x.g.p.length === 11).map(x => x.g);
+  let html;
+  if (exact.length){
+    html = `<h2 class="yes">Yes, ${exact.length === 1 ? 'once' : exact.length + ' times'}.</h2>
+      <p>This exact XI started ${exact.length === 1 ? 'this match' : 'these matches'} for ${esc(cTeam)}:</p>
+      <ul class="games">${exact.map(g => `<li>${gameLine(g)}</li>`).join('')}</ul>`;
+  } else {
+    const best = Math.max(0, ...scored.map(x => x.hit));
+    const all = scored.filter(x => x.hit === best && best > 0);
+    const near = all.map(x => x.g).reverse().slice(0, 6);
+    html = `<h2 class="no">No, never.</h2>
+      <p>This XI never started an English top-flight game together for ${esc(cTeam)} between 2013/14 and 2025/26.${best ? ` The closest: <b>${best} of 11</b> started together in ${near.length === 1 ? 'this game' : 'these games'}${all.length > 6 ? ' (latest 6 shown)' : ''}.` : ''}</p>
+      <ul class="games">${near.map(g => {
+        const missing = C.picks.filter(n => !g.p.includes(n)), instead = g.p.filter(n => !xi.has(n));
+        return `<li>${gameLine(g)}<div class="diff"><span class="out">Not starting:</span> ${esc(missing.join(', '))}<br><span class="in">Started instead:</span> ${esc(instead.join(', ')) || '—'}</div></li>`;
+      }).join('')}</ul>`;
+  }
+  $('results').innerHTML = html;
+  $('results').scrollIntoView({behavior:'smooth', block:'nearest'});
+});
+
+// ================= Daily challenge =================
+const MAX = 7, EPOCH = Date.UTC(2026, 11, 18);
+// The puzzle day runs on UK time for everyone, wherever they are
+const PUZZLE_TZ = 'Europe/London';
+const tzFmt = new Intl.DateTimeFormat('en-GB', {timeZone: PUZZLE_TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'});
+// Wall-clock parts in UK time for a moment
+function ukParts(d){ const o = {}; for (const p of tzFmt.formatToParts(d)) if (p.type !== 'literal') o[p.type] = +p.value; return o; }
+// How far UK clocks are ahead of UTC at a moment, in ms
+function ukOffset(d){ const p = ukParts(d); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(d / 1000) * 1000; }
+// The next midnight in the UK, as a real moment
+function nextUkMidnight(t){
+  const p = ukParts(t), wall = Date.UTC(p.year, p.month - 1, p.day + 1);
+  let m = wall - ukOffset(t); m = wall - ukOffset(new Date(m)); return m;
+}
+const nowUk = ukParts(new Date());
+{ // Say what midnight in London is in the player's own time, when it differs
+  const local = new Date(nextUkMidnight(new Date())).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+  if (!/^0?0[:.]00/.test(local)) document.getElementById('d-when').textContent = `A new puzzle every day at midnight London time (${local} your time).`;
+}
+const now = new Date(nowUk.year, nowUk.month - 1, nowUk.day);
+const pad = n => String(n).padStart(2, '0');
+const todayKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+const dayNo = Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - EPOCH) / 864e5) + 1;
+// Hand-picked puzzles for specific dates: 'YYYY-MM-DD': [club, season start year]
+const OVERRIDES = {'2026-12-18': ['Arsenal FC', '2025']};
+// Raise this to wipe everyone's saved progress for the current puzzle
+const SAVE_VERSION = 2;
+let STORE = 'xi-daily-' + todayKey;
+function hash(s){ let h = 2166136261; for (const c of s){ h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; return h >>> 0; }
+
+let P = null;  // today's puzzle: {team, season, games, starters}
+let D = {guesses: [], done: null, picks: [], formation: '4-3-3', marks: {}};
+function saveDaily(){ try{ localStorage.setItem(STORE, JSON.stringify({...D, picks: G.picks, formation: G.formation, marks: G.marks})); }catch(e){} }
+function loadDaily(){ try{ const v = JSON.parse(localStorage.getItem(STORE) || 'null'); if (v && Array.isArray(v.guesses)) D = {...D, ...v}; }catch(e){} }
+
+const G = Board($('daily'), {
+  players: () => P ? DATA.all : null,
+  club: () => '',
+  locked: () => !!D.done,
+  // Players who were in the closest real XI on the last attempt stay on the pitch
+  fixed: n => D.guesses.length > 0 && D.guesses[D.guesses.length - 1].marks[n] === 'g',
+  changed: () => saveDaily(),
+  formationChanged: () => saveDaily(),
+  after: () => {
+    const last = D.guesses[D.guesses.length - 1];
+    const same = last && last.picks.length === G.picks.length && last.picks.every(n => G.picks.includes(n));
+    $('submit').disabled = !P || !!D.done || G.picks.length !== 11 || same;
+    $('submit').textContent = D.done ? `Next puzzle in ${untilNext()}` : `Submit XI · attempt ${D.guesses.length + 1} of ${MAX}`;
+    $('giveup').disabled = !P || !!D.done;
+  }
+});
+
+// The puzzle order: every club-season once, in a fixed shuffled order, before any repeats.
+// Seasons up to 2025/26 come first; seasons added to the data later are shuffled in after them,
+// so adding data never changes the order of the puzzles already scheduled.
+const BASE_LAST_SEASON = '2025';
+function scheduled(pairs, day){
+  const key = ([t, s]) => hash(`xi-order|${t}|${s}`);
+  const byKey = (a, b) => key(a) - key(b) || (a[0] + a[1]).localeCompare(b[0] + b[1]);
+  // Never the same club two days running: swap in the next puzzle from another club
+  const spread = list => {
+    for (let i = 1; i < list.length; i++){
+      if (list[i][0] !== list[i - 1][0]) continue;
+      const j = list.findIndex((p, k) => k > i && p[0] !== list[i - 1][0]);
+      if (j > 0) [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  };
+  const order = [...spread(pairs.filter(p => p[1] <= BASE_LAST_SEASON).sort(byKey)), ...spread(pairs.filter(p => p[1] > BASE_LAST_SEASON).sort(byKey))];
+  const i = ((day - 1) % order.length + order.length) % order.length;
+  return order[i];
+}
+
+function setupDaily(){
+  const pairs = [];
+  for (const team of Object.keys(DATA.teams).sort())
+    for (const s of [...new Set(DATA.teams[team].games.map(g => g.s))].sort()) pairs.push([team, s]);
+  const o = OVERRIDES[todayKey];
+  const [team, s] = o && DATA.teams[o[0]]?.games.some(g => g.s === o[1]) ? o : scheduled(pairs, dayNo);
+  STORE = `xi-daily-${todayKey}-${team}-${s}-v${SAVE_VERSION}`;
+  const games = DATA.teams[team].games.filter(g => g.s === s);
+  P = {team, season: s, games, starters: new Set(games.flatMap(g => g.p))};
+  $('d-no').textContent = `Daily challenge #${dayNo} · ${fmtDate(todayKey)}`;
+  const champ = isChamp(team, s);
+  $('d-club').innerHTML = `<b style="font-weight:inherit">${esc(team)}</b> <span class="${champ ? 'gold' : ''}">${esc(season(s))}</span>${champ ? TROPHY : ''}`;
+  loadDaily();
+  G.picks = D.picks.filter(n => DATA.all[n]);
+  G.formation = FORMATIONS[D.formation] ? D.formation : '4-3-3';
+  G.marks = D.marks || {};
+  drawDaily();
+}
+
+function evaluate(picks){
+  const xi = new Set(picks);
+  let best = null, hit = -1;
+  for (const g of P.games){ const h = g.p.filter(n => xi.has(n)).length; if (h >= hit){ hit = h; best = g; } }
+  const win = P.games.find(g => g.p.length === 11 && g.p.every(n => xi.has(n)));
+  const marks = {};
+  for (const n of picks) marks[n] = win || best.p.includes(n) ? 'g' : P.starters.has(n) ? 'y' : 'x';
+  return {picks: [...picks], marks, hit: win ? 11 : hit, game: (win || best).d, won: !!win};
+}
+
+$('submit').addEventListener('click', () => {
+  if (!P || D.done || G.picks.length !== 11) return;
+  const r = evaluate(G.picks);
+  D.guesses.push(r);
+  G.marks = {...G.marks, ...r.marks};
+  if (r.won) D.done = 'won';
+  else if (D.guesses.length >= MAX) D.done = 'lost';
+  G.msg(r.won ? '' : D.done ? '' : `${r.hit} of 11 started together in the closest match. Green players are locked in; swap the others and try again.`);
+  saveDaily(); drawDaily(!!D.done);
+});
+$('giveup').addEventListener('click', () => { if (!D.done){ D.done = 'gave'; saveDaily(); G.msg(''); drawDaily(true); } });
+$('d-show').addEventListener('click', () => openPop());
+$('d-pop').querySelector('.x').addEventListener('click', () => $('d-pop').close());
+$('d-pop').addEventListener('click', e => { if (e.target === $('d-pop')) $('d-pop').close(); });
+function openPop(){ const d = $('d-pop'); try{ if (!d.open) d.showModal(); }catch(e){ d.setAttribute('open', ''); } }
+
+const SQ = {g:'var(--g)', y:'var(--y)', x:'var(--x)'}, EMO = {g:'🟩', y:'🟨', x:'⬜'};
+const order = r => r.picks.slice().sort((a, b) => 'gyx'.indexOf(r.marks[a]) - 'gyx'.indexOf(r.marks[b]));
+
+function drawDaily(open){
+  G.render();
+  $('tries').innerHTML = D.guesses.map((r, i) => `<li><span class="n">Attempt ${i + 1}</span><span class="sq">${order(r).map(n => `<b title="${esc(n)}" style="background:${SQ[r.marks[n]]}"></b>`).join('')}</span><span class="sc">${r.hit}/11</span></li>`).join('');
+  const out = $('d-result');
+  $('d-show').hidden = !D.done;
+  if (!D.done){ out.innerHTML = ''; if ($('d-pop').open) $('d-pop').close(); return; }
+  const last = D.guesses[D.guesses.length - 1];
+  const g = D.done === 'won'
+    ? P.games.find(x => x.d === last.game)
+    : (last ? P.games.find(x => x.d === last.game) : mostCommon());
+  const title = D.done === 'won' ? `<h2 class="yes" id="pop-title">Solved in ${D.guesses.length}/${MAX}!</h2><p>${esc(P.team)} ${esc(season(P.season))}. Your XI started this match:</p>`
+    : `<h2 class="no" id="pop-title">${D.done === 'gave' ? 'You gave up.' : 'Out of attempts.'}</h2><p>${esc(P.team)} ${esc(season(P.season))}. ${last ? 'The real XI closest to your last try:' : 'One XI that started that season:'}</p>`;
+  const tiles = `<div class="tiles" aria-hidden="true">${D.guesses.map(r => `<div>${order(r).map(n => `<b style="background:${SQ[r.marks[n]]}"></b>`).join('')}</div>`).join('')}</div>`;
+  out.innerHTML = `<div class="reveal">${title}<ul class="games"><li>${gameLine(g, P.team)}${D.done === 'won' ? '' : `<div class="diff">${esc(g.p.join(', '))}</div>`}</li></ul>
+    ${tiles}<div class="share"><button class="ghost" id="copy">Copy result</button><span class="next" id="next"></span><pre id="share-text" hidden>${esc(shareText())}</pre></div></div>`;
+  $('copy').addEventListener('click', async () => {
+    try{ await navigator.clipboard.writeText(shareText()); $('copy').textContent = 'Copied'; }
+    catch(e){ $('copy').textContent = 'Select the text below to copy'; $('share-text').hidden = false; }
+  });
+  tick();
+  if (open) openPop();
+}
+function mostCommon(){
+  const c = {}; let best = P.games[0], n = 0;
+  for (const g of P.games){ const k = g.p.slice().sort().join('|'); c[k] = (c[k] || 0) + 1; if (c[k] > n){ n = c[k]; best = g; } }
+  return best;
+}
+function shareText(){
+  const res = D.done === 'won' ? `${D.guesses.length}/${MAX}` : `X/${MAX}`;
+  return `Has this XI ever started? Daily #${dayNo} ${res}\n${P.team} ${season(P.season)}\n` +
+    D.guesses.map(r => order(r).map(n => EMO[r.marks[n]]).join('') + ` ${r.hit}/11`).join('\n');
+}
+// Time left until local midnight, as h:mm:ss
+function untilNext(){
+  const t = new Date(), sec = Math.max(0, Math.floor((nextUkMidnight(t) - t) / 1000));
+  return `${Math.floor(sec / 3600)}:${pad(Math.floor(sec / 60) % 60)}:${pad(sec % 60)}`;
+}
+function tick(){
+  if (!D.done) return;
+  const left = untilNext();
+  $('submit').textContent = `Next puzzle in ${left}`;
+  if ($('next')) $('next').textContent = `Next puzzle in ${left}`;
+  if (left === '0:00:00') setTimeout(() => location.reload(), 1500);
+  $('submit').title = 'New puzzles start at midnight London time';
+}
+const ticker = setInterval(tick, 1000);
+
+// ================= tabs =================
+function route(){
+  const daily = location.hash !== '#checker'; // the daily challenge is the main page
+  $('checker').hidden = daily; $('daily').hidden = !daily;
+  $(daily ? 'tab-daily' : 'tab-checker').setAttribute('aria-current', 'page');
+  $(daily ? 'tab-checker' : 'tab-daily').removeAttribute('aria-current');
+  $('tagline').textContent = daily
+    ? 'A new club and season every day at midnight London time. Name eleven players who started a match together that season, in seven tries or fewer.'
+    : 'Pick an English top-flight club, put eleven names on the pitch, and check every match from 2013/14 to 2025/26 for that exact starting lineup.';
+}
+addEventListener('hashchange', route);
+
+// ================= data =================
+// Each line of data.json is one club: {team, players:[[name, starts, apps, {position: starts}]], games:[[date, season, opponent, H/A, score, [player indexes]]]}
+function expand(list){
+  const teams = {}; let n = 0;
+  for (const c of list){
+    const players = {};
+    for (const [name, s, a, pos] of c.players) players[name] = {s, a, pos};
+    const games = c.games.map(([d, s, o, v, sc, ix]) => ({d, s, o, v, sc, p: ix.map(i => c.players[i][0])}));
+    teams[c.team] = {players, games};
+    n += games.length;
+  }
+  // Every player in the data, across all clubs, for the daily challenge
+  const all = {};
+  for (const t of Object.values(teams))
+    for (const [name, p] of Object.entries(t.players)){
+      const a = all[name] ||= {s: 0, a: 0, pos: {}};
+      a.s += p.s; a.a += p.a;
+      for (const [k, v] of Object.entries(p.pos || {})) a.pos[k] = (a.pos[k] || 0) + v;
+    }
+  return {teams, all, n: n / 2};
+}
+async function loadBundled(){
+  try{
+    const r = await fetch('data.json');
+    if (!r.ok) throw new Error(r.status);
+    const reader = r.body.getReader(); const parts = []; let got = 0;
+    for (;;){
+      const {done, value} = await reader.read(); if (done) break;
+      parts.push(value); got += value.length;
+      $('status').textContent = `Loading lineups… ${(got / 1e6).toFixed(1)} MB`;
+    }
+    useData(expand(JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()))));
+  }catch(e){
+    $('status').innerHTML = '<span class="no">Couldn\'t load the lineup data. Reload the page to try again.</span>';
+  }
+}
+function useData(d){
+  DATA = d;
+  $('team').disabled = false;
+  $('team').placeholder = 'Type a club, then press Enter';
+  $('status').innerHTML = `<b>${d.n.toLocaleString()} matches</b> and <b>${Object.keys(d.teams).length} clubs</b> from 2013/14 to 2025/26.`;
+  if (cTeam && d.teams[cTeam]) $('team').value = cTeam; else { cTeam = ''; $('team').value = ''; }
+  C.render();
+  setupDaily();
+}
+
+// ---------- keep the checker's state across page updates ----------
+function snap(){ window.claude?.hot?.snapshot?.(() => ({team: cTeam, formation: C.formation, picks: C.picks})); }
+function start(saved){
+  if (saved && Array.isArray(saved.picks)){ cTeam = saved.team || ''; C.formation = FORMATIONS[saved.formation] ? saved.formation : '4-3-3'; C.picks = saved.picks; }
+  route();
+  C.render(); G.render();
+  loadBundled();
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
