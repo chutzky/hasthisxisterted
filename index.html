@@ -408,7 +408,8 @@ $('check').addEventListener('click', () => {
 });
 
 // ================= Daily challenge =================
-const MAX = 7, EPOCH = Date.UTC(2026, 11, 18);
+// MAX: attempts per puzzle. EPOCH: the date of Daily challenge #1 (months count from 0, so 11 = December)
+const MAX = 7, EPOCH = Date.UTC(2026, 11, 19);
 // The puzzle day runs on UK time for everyone, wherever they are
 const PUZZLE_TZ = 'Europe/London';
 const tzFmt = new Intl.DateTimeFormat('en-GB', {timeZone: PUZZLE_TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'});
@@ -430,8 +431,14 @@ const now = new Date(nowUk.year, nowUk.month - 1, nowUk.day);
 const pad = n => String(n).padStart(2, '0');
 const todayKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 const dayNo = Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - EPOCH) / 864e5) + 1;
-// Hand-picked puzzles for specific dates: 'YYYY-MM-DD': [club, season start year]
-const OVERRIDES = {'2026-12-18': ['Arsenal FC', '2025']};
+// ---- HAND-PICKED PUZZLES ----
+// One line per date: 'YYYY-MM-DD': ['Club name', 'season start year'],
+// The club name must match the club list exactly (e.g. 'Arsenal FC', 'Manchester City', 'Chelsea FC').
+// The season is the year it started: '2025' means 2025/26. Dates follow London time.
+// Example: '2026-12-25': ['Liverpool FC', '2019'],   -> Liverpool 2019/20 on Christmas Day
+const OVERRIDES = {
+  '2026-12-19': ['Arsenal FC', '2025'],
+};
 // Raise this to wipe everyone's saved progress for the current puzzle
 const SAVE_VERSION = 2;
 let STORE = 'xi-daily-' + todayKey;
